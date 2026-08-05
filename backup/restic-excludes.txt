@@ -1,0 +1,29 @@
+# restic --exclude-file
+# Junk, caches, and anything re-downloadable.
+
+*.tmp
+*.log
+*.log.*
+.DS_Store
+Thumbs.db
+desktop.ini
+.Trash-*
+$RECYCLE.BIN
+.stversions
+*.part
+*.crdownload
+System Volume Information
+
+# Tailscale certs — reissued with one command, never worth storing.
+*.ts.net.crt
+*.ts.net.key
+
+# The media library. Hundreds of GB of re-downloadable files; including it
+# turns a cent-per-month bill into a real one. Excluded on purpose.
+/storage/Media
+
+# Jellyfin/Jellyseerr regenerate these from the library on demand.
+/opt/media-stack/config/jellyfin/cache
+/opt/media-stack/config/jellyfin/data/metadata
+/opt/media-stack/config/jellyfin/log
+/opt/media-stack/config/jellyseerr/cache

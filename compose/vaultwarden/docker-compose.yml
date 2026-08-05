@@ -1,0 +1,29 @@
+# Vaultwarden — deliberately NOT part of the media stack compose file.
+#
+# Keeping the password vault in its own project means `docker compose down` in
+# the media directory cannot take it offline. Same host, separate blast radius.
+#
+# Bitwarden clients refuse to talk to a non-HTTPS server over anything but
+# localhost, so Rocket terminates TLS itself with a Tailscale-issued cert
+# (`tailscale cert <host>.<tailnet>.ts.net`). No reverse proxy involved.
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      ROCKET_TLS: '{certs="/certs/cert.pem",key="/certs/key.pem"}'
+      ROCKET_ADDRESS: 0.0.0.0
+      ROCKET_PORT: 80
+      # Set to false once your own account exists.
+      SIGNUPS_ALLOWED: ${SIGNUPS_ALLOWED:-false}
+    volumes:
+      - ./certs:/certs:ro
+      - ./data:/data
+    ports:
+      # Host 8443 → container 80 (Rocket serves HTTPS on its own port 80).
+      # Changing the host port means re-pointing every client AND the `bw` CLI
+      # config; a stale port there surfaces as a vault sync error, not as a
+      # connection error.
+      - 8443:80

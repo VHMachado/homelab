@@ -1,0 +1,131 @@
+# Media stack — 9 containers, one bind mount.
+#
+# Hardlinks only work inside the SAME mount. That is why every container that
+# moves a file gets the exact same bind (${MEDIA_ROOT}:/data) instead of
+# separate mounts for downloads/ and Series/. Split them and the *arr apps
+# fall back to copying: double disk usage and a dead torrent seed.
+#
+# This box is an AMD E-350 (2 Bobcat cores, no video encoder). Jellyfin does
+# NOT transcode — every *arr quality profile has to aim for Direct Play.
+
+x-common: &common
+  environment: &env
+    PUID: ${PUID:-1000}
+    PGID: ${PGID:-1000}
+    UMASK: "002"
+    TZ: ${TZ:-Etc/UTC}
+  restart: unless-stopped
+
+services:
+  qbittorrent:
+    <<: *common
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      <<: *env
+      WEBUI_PORT: 8080
+      TORRENTING_PORT: 6881
+    volumes:
+      - ./config/qbittorrent:/config
+      - ${MEDIA_ROOT}:/data
+    ports:
+      - 8080:8080
+      - 6881:6881
+      - 6881:6881/udp
+
+  prowlarr:
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    volumes:
+      - ./config/prowlarr:/config
+    ports:
+      - 9696:9696
+
+  sonarr:
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    volumes:
+      - ./config/sonarr:/config
+      - ${MEDIA_ROOT}:/data
+    ports:
+      - 8989:8989
+
+  radarr:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    volumes:
+      - ./config/radarr:/config
+      - ${MEDIA_ROOT}:/data
+    ports:
+      - 7878:7878
+
+  bazarr:
+    <<: *common
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    volumes:
+      - ./config/bazarr:/config
+      - ${MEDIA_ROOT}:/data
+    ports:
+      - 6767:6767
+
+  jellyfin:
+    <<: *common
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    volumes:
+      - ./config/jellyfin:/config
+      - ${MEDIA_ROOT}:/data:ro
+    ports:
+      - 8096:8096
+
+  jellyseerr:
+    image: fallenbagel/jellyseerr:latest
+    container_name: jellyseerr
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      LOG_LEVEL: info
+    volumes:
+      - ./config/jellyseerr:/app/config
+    ports:
+      - 5055:5055
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      LOG_LEVEL: info
+    volumes:
+      - ./config/flaresolverr:/config
+    ports:
+      - 8191:8191
+
+  calibre-web:
+    <<: *common
+    image: crocodilestick/calibre-web-automated:latest
+    container_name: calibre-web
+    volumes:
+      - ./config/cwa:/config
+      # CWA CONSUMES and DELETES whatever lands in the ingest folder. Never
+      # point this at the torrent directory — qBittorrent would lose the file
+      # and the seed would die.
+      - ${MEDIA_ROOT}/ingest/books:/cwa-book-ingest
+      - ${MEDIA_ROOT}/Books:/calibre-library
+    ports:
+      - 8083:8083
+
+# Fixed subnet: the notification bot listens on the bridge gateway
+# (172.20.0.1) to receive the Jellyseerr webhook. Without pinning the subnet,
+# recreating the network changes the gateway IP and the webhook breaks
+# silently — no error anywhere, notifications just stop.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

@@ -1,0 +1,25 @@
+# crontab for the service user — `crontab -e`, not /etc/cron.d.
+#
+# NEVER use a bare */N for a job that sends a message.
+# */30 and */10 both land on :00 and :30, and two notifications arrive in the
+# same second looking like a duplicate-send bug. The offsets below are
+# deliberate; a new job picks a minute nobody else is using.
+
+# --- Monitoring ---------------------------------------------------------
+*/5 * * * *      /opt/nas-monitor/monitor.sh          >> /opt/nas-monitor/logs/monitor_cron.log 2>&1
+0 4 * * *        /opt/nas-monitor/cleanup.sh          >> /opt/nas-monitor/logs/cleanup.log 2>&1
+
+# --- Notifications (staggered on purpose) -------------------------------
+*/30 * * * *     /opt/nas-monitor/heartbeat.sh        >> /opt/nas-monitor/logs/heartbeat.log 2>&1         # :00 :30
+5-55/10 * * * *  /opt/nas-monitor/alerts.sh           >> /opt/nas-monitor/logs/alerts.log 2>&1            # :05 :15 :25 ...
+2-52/10 * * * *  /opt/nas-monitor/downloads-report.sh >> /opt/nas-monitor/logs/downloads-report.log 2>&1  # :02 :12 :22 ...
+7,37 * * * *     /opt/nas-monitor/dead-downloads.sh   >> /opt/nas-monitor/logs/dead-downloads-cron.log 2>&1
+
+# --- Jobs ---------------------------------------------------------------
+30 12 * * *      /opt/nas-monitor/restic-backup.sh    >> /opt/nas-monitor/logs/restic-backup-cron.log 2>&1
+0 12 * * *       /opt/nas-monitor/cron-wrapper.sh "organize-photos" \
+                     /home/<user>/scripts/.venv/bin/python /home/<user>/scripts/organize_photos.py
+
+# cron-wrapper.sh records exit code, stdout and stderr as JSON so a failed job
+# can be reported over chat instead of dying silently in a log file.
+# It lives in the monitoring repo: https://github.com/VHMachado/edgar

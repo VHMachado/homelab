@@ -1,0 +1,21 @@
+.env
+*.env
+!*.env.example
+config.env
+restic.env
+
+# Never commit certs or keys
+*.pem
+*.crt
+*.key
+
+# Service data / state
+compose/*/config/
+compose/*/data/
+compose/*/certs/
+logs/
+*.log
+*.bak
+*.bak-*
+.venv/
+__pycache__/
