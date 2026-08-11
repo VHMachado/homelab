@@ -17,6 +17,15 @@ Configuration and irreplaceable data only:
 - `/etc` — the parts you edited
 - `/storage/Photos` — the one media set that is *not* re-downloadable
 
+Immich's `thumbs/` and `encoded-video/` are excluded; its nightly database dump
+under `backups/` is not. Restoring a copy of a live Postgres data directory
+gets you nothing, so that directory is left out and the dump is the restore
+path.
+
+List directories, not files. A nominal list of individual scripts falls behind
+the first time you add one, and the miss is silent — restic simply never sees
+the file. Ten scripts had been outside the backup here for exactly that reason.
+
 ## Setup
 
 ```bash
@@ -47,6 +56,20 @@ later fix already corrected.
 Vault restore: stop the container, swap `data/`, start it. The SQLite file is
 consistent per snapshot as long as restic ran while the container was up —
 Vaultwarden's writes are transactional.
+
+## A root-owned file inside a backed-up path disappears quietly
+
+restic runs as the service user. One file it cannot read gives
+`permission denied`, `Warning: at least one source file could not be read`, and
+**exit code 3** — which a sane backup script treats as success, because a
+single unreadable junk file should not fail the whole run. The file is then
+simply never backed up, and nothing ever says so again.
+
+Editing a config with `sudo` is enough to create one. Audit with:
+
+```bash
+find <your backup paths> ! -readable
+```
 
 ## Notes
 

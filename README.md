@@ -21,6 +21,7 @@ ports are forwarded, and there is no ingress controller to misconfigure.
 | DNS recursion | Unbound (`127.0.0.1:5335`, DNSSEC) | [`dns/`](dns/) |
 | Media | qBittorrent · Prowlarr · Sonarr · Radarr · Bazarr · Jellyfin · Jellyseerr · FlareSolverr · Calibre-Web | [`compose/media-stack/`](compose/media-stack/) |
 | Passwords | Vaultwarden (HTTPS over tailnet) | [`compose/vaultwarden/`](compose/vaultwarden/) |
+| Photos | Immich (`:2283`, external library, no ML) | [`compose/immich/`](compose/immich/) |
 | File shares | Samba (`/storage`, `/mnt/external`) | [`samba/`](samba/) |
 | Phone sync | Syncthing + hardlink photo archiver | [`scripts/`](scripts/) |
 | Backup | restic → Backblaze B2, daily | [`backup/`](backup/) |
@@ -37,6 +38,7 @@ can start or stop the media stack. This repo is the machine underneath it.
 compose/
   media-stack/     docker-compose.yml + .env.example + the hardlink rules
   vaultwarden/     own compose project on purpose
+  immich/          override + .env only; upstream ships its own compose file
 dns/               Unbound config, Pi-hole wiring, DNSSEC placement
 samba/             smb.conf deltas from Debian's stock file
 scripts/           organize_photos.py (hardlink archiver) + self-test
@@ -57,7 +59,8 @@ Dependencies run downhill; installing out of order mostly means debugging DNS.
 5. **Vaultwarden** with a Tailscale cert.
 6. **Syncthing**, receive-only folders, then the photo job.
 7. **restic**: set the B2 cap, `restic init`, first backup, then the cron entry.
-8. **Monitoring** ([edgar](https://github.com/VHMachado/edgar)) last — it checks
+8. **Immich**, after the photo job — it indexes what the archiver produced.
+9. **Monitoring** ([edgar](https://github.com/VHMachado/edgar)) last — it checks
    everything above and needs it to exist.
 
 ## Things this box taught me
@@ -76,6 +79,12 @@ are deliberate.
 **Backups exclude the media library.** It is re-downloadable; the object
 storage bill for it is not. And set the B2 daily cap *before* the first run —
 the default `$0` cap blocks large uploads and reports it as a transfer error.
+
+**Check the CPU's microarchitecture level, not its age.** This 2011 chip is
+x86-64-v1 — no SSE4.2, no AVX. Immich's machine-learning container needs v2 and
+exits 132 (SIGILL) with an empty log rather than saying so. The Postgres vector
+extension, which looked like the bigger risk, runs fine. Test in a throwaway
+container before believing either guess.
 
 **No GUI on a 2-core box.** Xorg off, `vm.swappiness=15`. The desktop
 environment was costing more RAM than Jellyfin.
