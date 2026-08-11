@@ -1,0 +1,32 @@
+# Local deltas on top of the upstream release compose file, which is NOT
+# committed here: it is downloaded per release and replaced wholesale on every
+# upgrade, so anything edited into it is lost. See README.md.
+#
+# docker compose picks this file up automatically when it sits next to
+# docker-compose.yml.
+
+services:
+  immich-machine-learning:
+    # This CPU is x86-64-v1. Immich requires >= x86-64-v2 for the ML container
+    # and it does not degrade gracefully: it exits 132 (SIGILL) with no log
+    # line at all, before anything gets a chance to print.
+    #
+    # A profile keeps the service defined but out of `up`, so the day the box
+    # is replaced this is a one-line revert. Deleting it from the upstream file
+    # instead would be undone by the next release download.
+    profiles: ["ml"]
+
+  database:
+    environment:
+      # Spinning disk. Check with `lsblk -d -o NAME,ROTA` — ROTA=1 is rotational.
+      # Immich tunes Postgres random-page costs off this.
+      DB_STORAGE_TYPE: "HDD"
+
+  immich-server:
+    volumes:
+      # The existing photo archive, indexed in place as an External Library.
+      #
+      # Read-only is not paranoia: the archive is built out of hardlinks into
+      # receive-only Syncthing folders, and anything that rewrites a file there
+      # reads as a local change on the phone. See ../../scripts/.
+      - ${EXTERNAL_LIBRARY_PATH}:/mnt/photos:ro

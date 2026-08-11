@@ -27,3 +27,11 @@ System Volume Information
 /opt/media-stack/config/jellyfin/data/metadata
 /opt/media-stack/config/jellyfin/log
 /opt/media-stack/config/jellyseerr/cache
+
+# Immich regenerates both from the originals. Thumbnails alone hit 891 MB for
+# ~6300 assets; the transcodes are bigger and nothing needs them preserved.
+/storage/Immich/thumbs
+/storage/Immich/encoded-video
+
+# Monitoring JSON, rotated by cleanup.sh and rewritten every 5 minutes.
+/opt/nas-monitor/logs
