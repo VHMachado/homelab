@@ -3,14 +3,15 @@
 # NEVER use a bare */N for a job that sends a message.
 # */30 and */10 both land on :00 and :30, and two notifications arrive in the
 # same second looking like a duplicate-send bug. The offsets below are
-# deliberate; a new job picks a minute nobody else is using.
+# deliberate; the heartbeat also avoids :00/:30 contention with monitor and
+# history jobs. A new job picks a minute nobody else is using.
 
 # --- Monitoring ---------------------------------------------------------
 */5 * * * *      /opt/nas-monitor/monitor.sh          >> /opt/nas-monitor/logs/monitor_cron.log 2>&1
 0 4 * * *        /opt/nas-monitor/cleanup.sh          >> /opt/nas-monitor/logs/cleanup.log 2>&1
 
 # --- Notifications (staggered on purpose) -------------------------------
-*/30 * * * *     /opt/nas-monitor/heartbeat.sh        >> /opt/nas-monitor/logs/heartbeat.log 2>&1         # :00 :30
+8-58/30 * * * *   /opt/nas-monitor/heartbeat.sh        >> /opt/nas-monitor/logs/heartbeat.log 2>&1         # :08 :38
 5-55/10 * * * *  /opt/nas-monitor/alerts.sh           >> /opt/nas-monitor/logs/alerts.log 2>&1            # :05 :15 :25 ...
 2-52/10 * * * *  /opt/nas-monitor/downloads-report.sh >> /opt/nas-monitor/logs/downloads-report.log 2>&1  # :02 :12 :22 ...
 7,37 * * * *     /opt/nas-monitor/dead-downloads.sh   >> /opt/nas-monitor/logs/dead-downloads-cron.log 2>&1

@@ -1,7 +1,8 @@
 # homelab
 
-Every config file that makes one old laptop-grade box do the work of a NAS, a
-DNS filter, a media server, a password vault and a backup client.
+Every config file that makes two laptop-grade boxes work as a small homelab:
+a control node for DNS, backup, secrets and monitoring, plus a workload node for
+photos, media and collaboration services.
 
 Debian 12, **AMD E-350 (2 Bobcat cores), 5.5 GB RAM, 456 GB**. That hardware
 budget is the reason behind most decisions in here — no transcoding, no
@@ -17,16 +18,18 @@ ports are forwarded, and there is no ingress controller to misconfigure.
 
 | Layer | Software | Where |
 |---|---|---|
-| DNS filtering | Pi-hole (`:53`) | [`dns/`](dns/) |
-| DNS recursion | Unbound (`127.0.0.1:5335`, DNSSEC) | [`dns/`](dns/) |
-| Media | qBittorrent · Prowlarr · Sonarr · Radarr · Bazarr · Jellyfin · Jellyseerr · FlareSolverr · Calibre-Web | [`compose/media-stack/`](compose/media-stack/) |
-| Passwords | Vaultwarden (HTTPS over tailnet) | [`compose/vaultwarden/`](compose/vaultwarden/) |
-| Photos | Immich (`:2283`, external library, no ML) | [`compose/immich/`](compose/immich/) |
-| File shares | Samba (`/storage`, `/mnt/external`) | [`samba/`](samba/) |
-| Phone sync | Syncthing + hardlink photo archiver | [`scripts/`](scripts/) |
-| Backup | restic → Backblaze B2, daily | [`backup/`](backup/) |
-| Mesh VPN | Tailscale | — |
-| Monitoring & chat control | separate repo → [**VHMachado/edgar**](https://github.com/VHMachado/edgar) | [`cron/`](cron/) |
+| DNS filtering | Pi-hole (`:53`) | control node · [`dns/`](dns/) |
+| DNS recursion | Unbound (`127.0.0.1:5335`, DNSSEC) | control node · [`dns/`](dns/) |
+| Media | qBittorrent · Prowlarr · Sonarr · Radarr · Bazarr · Jellyfin · Jellyseerr · FlareSolverr · Calibre-Web | workload node · [`compose/media-stack/`](compose/media-stack/) |
+| Passwords | Vaultwarden (HTTPS over tailnet) | control node · [`compose/vaultwarden/`](compose/vaultwarden/) |
+| Photos | Immich (`:2283`, external library, no ML) | workload node · [`compose/immich/`](compose/immich/) |
+| Calendars / contacts | Radicale (tailnet only) | workload node · [`compose/radicale/`](compose/radicale/) |
+| Tabletop sessions | Artisan broker (tailnet only) | workload node · [`compose/artisan-broker/`](compose/artisan-broker/) |
+| File shares | Samba (`/storage`, `/mnt/external`) | control node · [`samba/`](samba/) |
+| Phone sync | Syncthing + hardlink photo archiver | workload node · [`scripts/`](scripts/) |
+| Backup | restic → Backblaze B2, daily | control node · [`backup/`](backup/) |
+| Mesh VPN | Tailscale | both nodes |
+| Monitoring & chat control | separate repo → [**VHMachado/edgar**](https://github.com/VHMachado/edgar) | control node · [`cron/`](cron/) |
 
 Monitoring lives in its own repo because it is a project in its own right: a
 WhatsApp bot with no LLM that answers `status`, reports failed cron jobs, and
@@ -39,6 +42,8 @@ compose/
   media-stack/     docker-compose.yml + .env.example + the hardlink rules
   vaultwarden/     own compose project on purpose
   immich/          override + .env only; upstream ships its own compose file
+  radicale/        CalDAV/CardDAV, bound only to the mesh interface
+  artisan-broker/  tabletop broker notes; source/build live in its own project
 dns/               Unbound config, Pi-hole wiring, DNSSEC placement
 samba/             smb.conf deltas from Debian's stock file
 scripts/           organize_photos.py (hardlink archiver) + self-test
@@ -73,8 +78,10 @@ double disk, dead seeds.
 produces intermittent SERVFAILs that look like a flaky network.
 
 **Never `*/N` for a cron job that sends a message.** `*/30` and `*/10` collide
-on `:00` and `:30` and deliver two notifications in the same second. Offsets
-are deliberate.
+on `:00` and `:30` and deliver two notifications in the same second. The
+heartbeat runs at `:08` and `:38`; offsets are deliberate. A timeout must cover
+the loaded case: the remote resource probe that takes a few seconds at idle can
+take materially longer when backup or Docker I/O is contending.
 
 **Backups exclude the media library.** It is re-downloadable; the object
 storage bill for it is not. And set the B2 daily cap *before* the first run —
